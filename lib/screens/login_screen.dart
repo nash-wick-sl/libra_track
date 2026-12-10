@@ -21,7 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
           content: Text('Please enter username and password'),
         ),
       );
-    } else if (username == 'admin' && password == '123') {
+    } else if (username == '1' && password == '1') {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -41,7 +41,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Login Screen'),
+        title: const Text('LibraTrack Login'),
+        centerTitle: true,
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
