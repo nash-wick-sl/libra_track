@@ -1,15 +1,61 @@
 
 import 'package:flutter/material.dart';
+import '../library_data.dart';
 import 'books_screen.dart';
 import 'members_screen.dart';
 import 'borrowing_screen.dart';
 import 'history_screen.dart';
 
-class MainMenuScreen extends StatelessWidget {
+class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key});
 
   @override
+  State<MainMenuScreen> createState() => _MainMenuScreenState();
+}
+
+class _MainMenuScreenState extends State<MainMenuScreen> {
+
+  // Open another screen and refresh dashboard when returning
+  void openScreen(Widget screen) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => screen),
+    );
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+
+    // Calculate dashboard statistics
+    int totalBooks = libraryBooks.fold(
+      0,
+          (sum, book) => sum + (book['total'] as int),
+    );
+
+    int availableBooks = libraryBooks.fold(
+      0,
+          (sum, book) => sum + (book['available'] as int),
+    );
+
+    final activeRecords = borrowingRecords.where(
+          (record) => record['returnDate'] == null,
+    ).toList();
+
+    int borrowedBooks = activeRecords.length;
+
+    int overdueBooks = activeRecords.where((record) {
+      return DateTime.now().isAfter(record['dueDate']);
+    }).length;
+
+    // Check screen width
+    double screenWidth = MediaQuery.of(context).size.width;
+
+    int columns = screenWidth < 350 ? 1 : 2;
+
     return Scaffold(
       backgroundColor: Colors.grey[100],
 
@@ -58,63 +104,46 @@ class MainMenuScreen extends StatelessWidget {
 
               const SizedBox(height: 15),
 
-              // First row of dashboard cards
-              Row(
+              // Responsive dashboard cards
+              GridView.count(
+                crossAxisCount: columns,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: columns == 1 ? 3.2 : 1.25,
                 children: [
-
-                  Expanded(
-                    child: dashboardCard(
-                      'Total Books',
-                      '250',
-                      Icons.library_books,
-                      Colors.blue,
-                    ),
+                  dashboardCard(
+                    'Total Books',
+                    totalBooks.toString(),
+                    Icons.library_books,
+                    Colors.blue,
                   ),
 
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: dashboardCard(
-                      'Available',
-                      '180',
-                      Icons.menu_book,
-                      Colors.green,
-                    ),
+                  dashboardCard(
+                    'Available',
+                    availableBooks.toString(),
+                    Icons.menu_book,
+                    Colors.green,
                   ),
 
+                  dashboardCard(
+                    'Borrowed',
+                    borrowedBooks.toString(),
+                    Icons.book,
+                    Colors.orange,
+                  ),
+
+                  dashboardCard(
+                    'Overdue',
+                    overdueBooks.toString(),
+                    Icons.warning,
+                    Colors.red,
+                  ),
                 ],
               ),
 
-              const SizedBox(height: 12),
-
-              // Second row of dashboard cards
-              Row(
-                children: [
-
-                  Expanded(
-                    child: dashboardCard(
-                      'Borrowed',
-                      '70',
-                      Icons.book,
-                      Colors.orange,
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: dashboardCard(
-                      'Overdue',
-                      '12',
-                      Icons.warning,
-                      Colors.red,
-                    ),
-                  ),
-
-                ],
-              ),
-
-              const SizedBox(height: 5),
+              const SizedBox(height: 20),
 
               const Text(
                 'Quick Actions',
@@ -124,36 +153,35 @@ class MainMenuScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 5),
+              const SizedBox(height: 10),
 
               menuItem(
-                context,
                 'Manage Books',
                 'Add, edit and view books',
                 Icons.library_books,
+                const BooksScreen(),
               ),
 
               menuItem(
-                context,
                 'Manage Members',
                 'Register and manage members',
                 Icons.people,
+                const MembersScreen(),
               ),
 
               menuItem(
-                context,
                 'Borrowing',
                 'Issue and return books',
                 Icons.bookmark,
+                const BorrowingScreen(),
               ),
 
               menuItem(
-                context,
                 'Borrowing History',
                 'View previous borrowing records',
                 Icons.history,
+                const HistoryScreen(),
               ),
-
             ],
           ),
         ),
@@ -170,15 +198,16 @@ class MainMenuScreen extends StatelessWidget {
       ) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
 
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
 
-            Icon(icon, color: color, size: 30),
+            Icon(icon, color: color, size: 28),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
 
             Text(
               value,
@@ -188,7 +217,7 @@ class MainMenuScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
 
             Text(
               title,
@@ -196,8 +225,9 @@ class MainMenuScreen extends StatelessWidget {
                 fontSize: 13,
                 color: Colors.grey,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-
           ],
         ),
       ),
@@ -206,10 +236,10 @@ class MainMenuScreen extends StatelessWidget {
 
   // Menu item
   Widget menuItem(
-      BuildContext context,
       String title,
       String subtitle,
       IconData icon,
+      Widget screen,
       ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -232,45 +262,7 @@ class MainMenuScreen extends StatelessWidget {
 
         trailing: const Icon(Icons.arrow_forward_ios),
 
-        onTap: () {
-
-          if (title == 'Manage Books') {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const BooksScreen(),
-              ),
-            );
-          }
-
-          else if (title == 'Manage Members') {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const MembersScreen(),
-              ),
-            );
-          }
-
-          else if (title == 'Borrowing') {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const BorrowingScreen(),
-              ),
-            );
-          }
-
-          else if (title == 'Borrowing History') {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const HistoryScreen(),
-              ),
-            );
-          }
-
-        },
+        onTap: () => openScreen(screen),
       ),
     );
   }
