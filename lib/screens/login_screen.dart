@@ -14,6 +14,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String username = '';
   String password = '';
 
+  // Check the entered username and password.
   void login() {
     if (username == '' || password == '') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -22,6 +23,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } else if (username == '1' && password == '1') {
+      // Open the dashboard when the login details are correct.
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -66,6 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 40),
 
+              // Store the username entered by the librarian.
               TextField(
                 onChanged: (value) {
                   username = value;
@@ -79,6 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 30),
 
+              // Hide the password characters while typing.
               TextField(
                 obscureText: true,
                 onChanged: (value) {

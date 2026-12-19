@@ -1,5 +1,7 @@
 
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
+import '../services/database_helper.dart';
 import 'add_member_screen.dart';
 
 class MembersScreen extends StatefulWidget {
@@ -10,18 +12,66 @@ class MembersScreen extends StatefulWidget {
 }
 
 class _MembersScreenState extends State<MembersScreen> {
+  final ApiService apiService = ApiService();
+  final DatabaseHelper database = DatabaseHelper();
 
   String searchText = '';
+  List<Map<String, dynamic>> members = [];
+  bool isLoading = true;
+  bool isOffline = false;
 
-  List<Map<String, dynamic>> members = [
-    {'id': 'STU001', 'name': 'Nimal Perera', 'email': 'nimal@gmail.com', 'phone': '0771234567', 'status': 'Active'},
-    {'id': 'STU002', 'name': 'Kasun Silva', 'email': 'kasun@gmail.com', 'phone': '0772345678', 'status': 'Active'},
-    {'id': 'STU003', 'name': 'Amal Fernando', 'email': 'amal@gmail.com', 'phone': '0773456789', 'status': 'Active'},
-    {'id': 'STU004', 'name': 'Saman Kumara', 'email': 'saman@gmail.com', 'phone': '0774567890', 'status': 'Active'},
-  ];
+  @override
+  void initState() {
+    super.initState();
+    loadMembers();
+  }
 
-  // Open Add or Edit Member screen
-  void openMemberScreen({Map<String, dynamic>? member}) async {
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> loadMembers() async {
+    try {
+      // Get members from the backend and save them in SQLite.
+      final data = await apiService.getData('/api/members');
+
+      await database.saveMembers(
+        List<Map<String, dynamic>>.from(data),
+      );
+
+      members = List<Map<String, dynamic>>.from(data);
+      isOffline = false;
+    } catch (e) {
+      // Load previously saved members if the backend is unavailable.
+      members = await database.getMembers();
+      isOffline = true;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      isLoading = false;
+    });
+
+    if (isOffline) {
+      showMessage(
+        members.isEmpty
+            ? 'No saved members available offline'
+            : 'Showing saved members offline',
+      );
+    }
+  }
+
+  Future<void> openMemberScreen({Map<String, dynamic>? member}) async {
+    // Prevent adding, editing or deleting members while offline.
+    if (isOffline) {
+      showMessage('You cannot change members while offline');
+      return;
+    }
+
+    // Open the form for adding a new member or editing an existing one.
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(
@@ -32,49 +82,69 @@ class _MembersScreenState extends State<MembersScreen> {
       ),
     );
 
-    if (result != null) {
-      setState(() {
-        if (result['action'] == 'delete') {
-          members.removeWhere((m) => m['id'] == result['id']);
-        } else if (member == null) {
-          members.add(result);
-        } else {
-          int index = members.indexWhere((m) => m['id'] == member['id']);
+    if (!mounted || result == null) return;
 
-          if (index != -1) {
-            members[index] = result;
-          }
-        }
-      });
+    try {
+      String message;
+
+      // Send the selected member operation to the backend.
+      if (result['action'] == 'delete') {
+        await apiService.deleteData('/api/members/${result['id']}');
+        message = 'Member deleted successfully';
+      } else if (member == null) {
+        await apiService.postData('/api/members', result);
+        message = 'Member added successfully';
+      } else {
+        await apiService.putData('/api/members/${member['id']}', {
+          'name': result['name'],
+          'email': result['email'],
+          'phone': result['phone'],
+          'status': result['status'],
+        });
+        message = 'Member updated successfully';
+      }
+
+      await loadMembers();
+
+      if (mounted) showMessage(message);
+    } catch (e) {
+      if (mounted) showMessage('Operation failed: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Filter members using their name or student ID.
+    final query = searchText.toLowerCase();
 
-    // Filter members by name or student ID
-    List<Map<String, dynamic>> filteredMembers = members.where((member) {
-      return member['name'].toString().toLowerCase().contains(searchText.toLowerCase()) ||
-          member['id'].toString().toLowerCase().contains(searchText.toLowerCase());
+    final filteredMembers = members.where((member) {
+      return member['name'].toString().toLowerCase().contains(query) ||
+          member['id'].toString().toLowerCase().contains(query);
     }).toList();
 
     return Scaffold(
       backgroundColor: Colors.grey[100],
-
       appBar: AppBar(
         title: const Text('Manage Members'),
         centerTitle: true,
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-
       body: Padding(
         padding: const EdgeInsets.all(16),
-
         child: Column(
           children: [
-
-            // Search bar
+            if (isOffline)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                margin: const EdgeInsets.only(bottom: 12),
+                color: Colors.orange[100],
+                child: const Text(
+                  'Offline mode - Showing saved members',
+                  textAlign: TextAlign.center,
+                ),
+              ),
             TextField(
               onChanged: (value) {
                 setState(() {
@@ -89,15 +159,12 @@ class _MembersScreenState extends State<MembersScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 20),
-
-            // Member list
             Expanded(
-              child: filteredMembers.isEmpty
-                  ? const Center(
-                child: Text('No members found'),
-              )
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filteredMembers.isEmpty
+                  ? const Center(child: Text('No members found'))
                   : ListView.builder(
                 itemCount: filteredMembers.length,
                 itemBuilder: (context, index) {
@@ -108,8 +175,9 @@ class _MembersScreenState extends State<MembersScreen> {
           ],
         ),
       ),
-
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: isOffline
+          ? null
+          : FloatingActionButton(
         onPressed: () => openMemberScreen(),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
@@ -118,34 +186,27 @@ class _MembersScreenState extends State<MembersScreen> {
     );
   }
 
-  // Member item
+  // Display the member's details in a reusable card.
   Widget memberItem(Map<String, dynamic> member) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-
       child: InkWell(
         onTap: () => openMemberScreen(member: member),
         borderRadius: BorderRadius.circular(12),
-
         child: Padding(
           padding: const EdgeInsets.all(14),
-
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
               const CircleAvatar(
                 backgroundColor: Colors.blue,
                 child: Icon(Icons.person, color: Colors.white),
               ),
-
               const SizedBox(width: 12),
-
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-
                     Text(
                       member['name'].toString(),
                       maxLines: 2,
@@ -155,32 +216,22 @@ class _MembersScreenState extends State<MembersScreen> {
                         fontSize: 16,
                       ),
                     ),
-
                     const SizedBox(height: 5),
-
                     Text(
                       'Student ID: ${member['id']}',
                       style: const TextStyle(color: Colors.grey),
                     ),
-
                     const SizedBox(height: 5),
-
                     Text(
                       'Email: ${member['email']}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-
                     const SizedBox(height: 5),
-
-                    Text(
-                      'Phone: ${member['phone']}',
-                    ),
-
+                    Text('Phone: ${member['phone']}'),
                     const SizedBox(height: 8),
-
                     Text(
-                      member['status'],
+                      member['status'].toString(),
                       style: const TextStyle(
                         color: Colors.green,
                         fontWeight: FontWeight.bold,

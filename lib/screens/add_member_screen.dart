@@ -25,6 +25,7 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
   void initState() {
     super.initState();
 
+    // Load the existing member details when editing a member.
     if (widget.member != null) {
       studentId.text = widget.member!['id'];
       name.text = widget.member!['name'];
@@ -33,26 +34,32 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
     }
   }
 
+  // Displays a message at the bottom of the screen.
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   void saveMember() {
+    // Check that all required fields have been filled in.
     if (studentId.text.trim().isEmpty ||
         name.text.trim().isEmpty ||
         email.text.trim().isEmpty ||
         phone.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields')),
-      );
+      showMessage('Please fill all fields');
       return;
     }
 
     String id = studentId.text.trim();
 
+    // Prevent two members from having the same student ID.
     if (widget.existingIds.contains(id) && id != widget.member?['id']) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Student ID already exists')),
-      );
+      showMessage('Student ID already exists');
       return;
     }
 
+    // Return the member details to the Members screen.
     Navigator.pop(context, {
       'id': id,
       'name': name.text.trim(),
@@ -62,7 +69,7 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
     });
   }
 
-  void deleteMember() async {
+  Future<void> deleteMember() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -89,6 +96,35 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
     }
   }
 
+  // Reusable text field for the member information.
+  Widget memberField(
+      String label,
+      TextEditingController controller,
+      String hint, {
+        TextInputType keyboardType = TextInputType.text,
+        bool readOnly = false,
+      }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          readOnly: readOnly,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+        const SizedBox(height: 15),
+      ],
+    );
+  }
+
   @override
   void dispose() {
     studentId.dispose();
@@ -104,89 +140,43 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
 
     return Scaffold(
       backgroundColor: Colors.grey[100],
-
       appBar: AppBar(
         title: Text(isEditing ? 'Edit Member' : 'Add New Member'),
         centerTitle: true,
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16),
-
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
               const Text(
                 'Member Information',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 20),
 
-              const Text('Student ID'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: studentId,
-                decoration: InputDecoration(
-                  hintText: 'Enter student ID',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+              memberField(
+                'Student ID',
+                studentId,
+                'Enter student ID',
+                readOnly: isEditing,
               ),
-
-              const SizedBox(height: 15),
-
-              const Text('Full Name'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: name,
-                decoration: InputDecoration(
-                  hintText: 'Enter full name',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              const Text('Email'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: email,
+              memberField('Full Name', name, 'Enter full name'),
+              memberField(
+                'Email',
+                email,
+                'Enter email address',
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  hintText: 'Enter email address',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
               ),
-
-              const SizedBox(height: 15),
-
-              const Text('Phone Number'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: phone,
+              memberField(
+                'Phone Number',
+                phone,
+                'Enter phone number',
                 keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  hintText: 'Enter phone number',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
               ),
-
-              const SizedBox(height: 25),
 
               SizedBox(
                 width: double.infinity,
@@ -197,16 +187,12 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
                     backgroundColor: Colors.blue,
                     foregroundColor: Colors.white,
                   ),
-                  child: Text(
-                    isEditing ? 'Save Changes' : 'Add Member',
-                    style: const TextStyle(fontSize: 16),
-                  ),
+                  child: Text(isEditing ? 'Save Changes' : 'Add Member'),
                 ),
               ),
 
               if (isEditing) ...[
                 const SizedBox(height: 10),
-
                 SizedBox(
                   width: double.infinity,
                   height: 50,

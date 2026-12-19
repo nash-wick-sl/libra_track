@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+// A reusable widget for displaying book information.
 class BookCard extends StatelessWidget {
   final Map<String, dynamic> book;
   final VoidCallback onTap;
@@ -14,6 +15,7 @@ class BookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 
+    // Check whether at least one copy is available.
     bool isAvailable = book['available'] > 0;
 
     return Card(
@@ -43,6 +45,7 @@ class BookCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
 
+                    // Display the book title.
                     Text(
                       book['title'].toString(),
                       maxLines: 2,
@@ -68,12 +71,14 @@ class BookCard extends StatelessWidget {
 
                     const SizedBox(height: 5),
 
+                    // Show how many copies are available and total.
                     Text(
                       'Copies: ${book['available']} / ${book['total']}',
                     ),
 
                     const SizedBox(height: 8),
 
+                    // Show the availability status using different colours.
                     Text(
                       isAvailable ? 'Available' : 'Borrowed',
                       style: TextStyle(

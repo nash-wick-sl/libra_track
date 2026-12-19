@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "339934363835",
+    "project_id": "libratrack-17608",
+    "storage_bucket": "libratrack-17608.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:339934363835:android:04c81e731d7a20ec13a99e",
+        "android_client_info": {
+          "package_name": "com.example.smart_library_management"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDGnRBiPoHUpg0J11ny68bzEHVu45DuxY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

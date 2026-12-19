@@ -16,7 +16,6 @@ class AddBookScreen extends StatefulWidget {
 }
 
 class _AddBookScreenState extends State<AddBookScreen> {
-
   final bookId = TextEditingController();
   final title = TextEditingController();
   final author = TextEditingController();
@@ -27,6 +26,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
   void initState() {
     super.initState();
 
+    // If a book is being edited, load its existing details into the fields.
     if (widget.book != null) {
       bookId.text = widget.book!['id'];
       title.text = widget.book!['title'];
@@ -36,50 +36,50 @@ class _AddBookScreenState extends State<AddBookScreen> {
     }
   }
 
+  // Displays a message at the bottom of the screen.
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   void saveBook() {
+    // Check that all fields have been filled in.
     if (bookId.text.trim().isEmpty ||
         title.text.trim().isEmpty ||
         author.text.trim().isEmpty ||
         category.text.trim().isEmpty ||
         totalCopies.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all fields')),
-      );
+      showMessage('Please fill all fields');
       return;
     }
 
     int? copies = int.tryParse(totalCopies.text.trim());
 
     if (copies == null || copies <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid number of copies')),
-      );
+      showMessage('Enter a valid number of copies');
       return;
     }
 
     String id = bookId.text.trim();
 
-    if (widget.existingBookIds.contains(id) &&
-        id != widget.book?['id']) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Book ID already exists')),
-      );
+    // Prevent duplicate book IDs, but allow the current book to keep its ID when editing.
+    if (widget.existingBookIds.contains(id) && id != widget.book?['id']) {
+      showMessage('Book ID already exists');
       return;
     }
 
+    // Calculate how many copies are currently borrowed.
     int borrowedCopies = widget.book == null
         ? 0
         : widget.book!['total'] - widget.book!['available'];
 
     if (copies < borrowedCopies) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Total copies cannot be less than borrowed copies'),
-        ),
-      );
+      showMessage('Total copies cannot be less than borrowed copies');
       return;
     }
 
+    // Send the book details back to the previous screen.
     Navigator.pop(context, {
       'id': id,
       'title': title.text.trim(),
@@ -90,7 +90,7 @@ class _AddBookScreenState extends State<AddBookScreen> {
     });
   }
 
-  void deleteBook() async {
+  Future<void> deleteBook() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -117,6 +117,33 @@ class _AddBookScreenState extends State<AddBookScreen> {
     }
   }
 
+  // Reusable text field used for the different book details.
+  Widget bookField(
+      String label,
+      TextEditingController controller,
+      String hint, {
+        TextInputType keyboardType = TextInputType.text,
+      }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+        const SizedBox(height: 15),
+      ],
+    );
+  }
+
   @override
   void dispose() {
     bookId.dispose();
@@ -133,102 +160,34 @@ class _AddBookScreenState extends State<AddBookScreen> {
 
     return Scaffold(
       backgroundColor: Colors.grey[100],
-
       appBar: AppBar(
         title: Text(isEditing ? 'Edit Book' : 'Add New Book'),
         centerTitle: true,
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16),
-
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
               const Text(
                 'Book Information',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 20),
 
-              const Text('Book ID'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: bookId,
-                decoration: InputDecoration(
-                  hintText: 'Enter book ID',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              const Text('Book Title'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: title,
-                decoration: InputDecoration(
-                  hintText: 'Enter book title',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              const Text('Author'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: author,
-                decoration: InputDecoration(
-                  hintText: 'Enter author name',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              const Text('Category'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: category,
-                decoration: InputDecoration(
-                  hintText: 'Enter book category',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              const Text('Total Copies'),
-              const SizedBox(height: 8),
-              TextField(
-                controller: totalCopies,
+              bookField('Book ID', bookId, 'Enter book ID'),
+              bookField('Book Title', title, 'Enter book title'),
+              bookField('Author', author, 'Enter author name'),
+              bookField('Category', category, 'Enter book category'),
+              bookField(
+                'Total Copies',
+                totalCopies,
+                'Enter number of copies',
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  hintText: 'Enter number of copies',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
               ),
-
-              const SizedBox(height: 25),
 
               SizedBox(
                 width: double.infinity,
@@ -239,16 +198,12 @@ class _AddBookScreenState extends State<AddBookScreen> {
                     backgroundColor: Colors.blue,
                     foregroundColor: Colors.white,
                   ),
-                  child: Text(
-                    isEditing ? 'Save Changes' : 'Add Book',
-                    style: const TextStyle(fontSize: 16),
-                  ),
+                  child: Text(isEditing ? 'Save Changes' : 'Add Book'),
                 ),
               ),
 
               if (isEditing) ...[
                 const SizedBox(height: 10),
-
                 SizedBox(
                   width: double.infinity,
                   height: 50,
